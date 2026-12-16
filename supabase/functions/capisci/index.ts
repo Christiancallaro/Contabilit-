@@ -9,6 +9,14 @@ const cors = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    // solo utenti con accesso all'app
+    const auth = req.headers.get("Authorization") ?? "";
+    const who = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "" },
+    });
+    if (!who.ok) {
+      return new Response(JSON.stringify({ error: "non autorizzato" }), { status: 401, headers: { ...cors, "content-type": "application/json" } });
+    }
     const { text, today, wd, cats } = await req.json();
     if (!text || typeof text !== "string") throw new Error("testo mancante");
     const prompt = `Sei il contabile personale di un ragazzo italiano che detta spese e guadagni a voce, in modo informale (es. "bro, ho preso il panzerotto, 20 euro").
