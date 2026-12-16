@@ -41,7 +41,15 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0;font-weight:700}
 .tot small{font-size:13px;opacity:.85;display:block}
 .tot .num{font-size:24px;font-weight:600}
 .tot .out .num{color:light-dark(#b9470a,#ffa05c)}
-.say{padding-block:20px}
+.say{padding-block:14px 6px}
+#app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--bg);border-top:1px solid var(--line);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.dwrap{max-width:760px;margin:0 auto}
+.dock .msg{margin:0 0 8px}.dock .live{margin:0 4px 8px}
+.dock #t{border-radius:28px;min-height:52px;padding:12px 18px}
+.dock .mic{width:52px;height:52px}
+.mic .i-send{display:none}.mic.has-text .i-send{display:block}.mic.has-text .i-mic{display:none}.mic.has-text{background:var(--ink);color:var(--bg)}
+.mic svg{pointer-events:none}
 form{display:flex;gap:10px;align-items:stretch}
 #t{flex:1;font:16px Inter,sans-serif;padding:14px 16px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:56px}
 #t:focus{outline:none;border-color:var(--sky)}
@@ -133,15 +141,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </div></header>
 
 <section class="band say"><div class="wrap">
-  <form id="f" autocomplete="off">
-    <button type="button" class="mic" id="mic" aria-label="Parla" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04a7.5 7.5 0 0 0 6.75-7.46z"/></svg></button>
-    <input id="t" placeholder="Bro, ho speso 20 € in pizzeria…" enterkeyhint="send">
-    <button class="send" id="send">Segna</button>
-  </form>
-  <p class="live" id="live" hidden></p>
-  <p class="hint" id="hint">Scrivi o detta con il microfono della tastiera. Puoi dire la categoria all’inizio (“cibo 20”, “macchina 30”, “software 12”) o più cose insieme.</p>
-  <div id="msg"></div>
+  <p class="hint" id="hint">Scrivi in basso o tocca il microfono. Puoi dire la categoria all’inizio (“cibo 20”, “macchina 30”, “software 12”) o più cose insieme.</p>
 </div></section>
+<div class="dock">
+  <div class="dwrap">
+    <div id="msg"></div>
+    <p class="live" id="live" hidden></p>
+    <form id="f" autocomplete="off">
+      <input id="t" placeholder="Bro, ho speso 20 € in pizzeria…" enterkeyhint="send">
+      <button type="button" class="mic" id="mic" aria-label="Parla"><svg class="i-mic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04a7.5 7.5 0 0 0 6.75-7.46z"/></svg><svg class="i-send" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg></button>
+    </form>
+  </div>
+</div>
 
 <section class="band"><div class="wrap">
   <div id="catw"><h2>Dove vanno i soldi</h2><div class="cats" id="cats"></div></div>
@@ -315,9 +326,9 @@ async function aiParse(text){
 
 async function handle(text){
   text=text.trim();if(!text)return;
-  $('send').disabled=true;flash('Sto capendo…');
+  $('mic').disabled=true;flash('Sto capendo…');
   let items=await aiParse(text);
-  $('send').disabled=false;
+  $('mic').disabled=false;
   if(!items)items=parse(text);
   else{const pc=catPrefix(text);if(pc&&items.length===1)items[0].cat=pc}
   if(!items.length){flash('Non ho capito l’importo. Prova con “ho speso 20 euro…”.');return}
@@ -365,19 +376,21 @@ $('ef').addEventListener('submit',async e=>{
   close();await put(n).catch(err=>flash('Non salvato: '+esc(err.message||err.code)));
 });
 
-/* dettatura (dove il browser la offre) */
+/* barra in basso tipo WhatsApp: microfono se vuota, invio se c'è testo */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,buf='';
-if(SR){
-  $('mic').hidden=false;$('hint').textContent='Tocca il microfono e parla, oppure scrivi (anche col microfono della tastiera).';
-  $('mic').onclick=()=>{
-    if(rec){rec.stop();return}
-    rec=new SR();rec.lang='it-IT';rec.interimResults=true;rec.continuous=true;buf='';
-    rec.onresult=e=>{let fin='',tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?fin+=t:tmp+=t}buf+=fin;$('live').hidden=false;$('live').textContent=(buf+' '+tmp).trim()};
-    rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){$('mic').hidden=true;flash('Microfono non permesso: usa quello della tastiera.')}};
-    rec.onend=()=>{rec=null;$('mic').classList.remove('on');$('live').hidden=true;const t=buf;buf='';if(t.trim())handle(t)};
-    try{rec.start();$('mic').classList.add('on')}catch(e){rec=null}
-  };
-}
+const syncBtn=()=>{const has=!!$('t').value.trim();$('mic').classList.toggle('has-text',has);$('mic').setAttribute('aria-label',has?'Segna':rec?'Ferma':'Parla')};
+$('t').addEventListener('input',syncBtn);
+$('f').addEventListener('submit',()=>setTimeout(syncBtn,0));
+$('mic').onclick=()=>{
+  if($('t').value.trim()){handle($('t').value).then(syncBtn);return}
+  if(!SR){$('t').focus();flash('Tocca il microfono della tastiera per dettare.');return}
+  if(rec){rec.stop();return}
+  rec=new SR();rec.lang='it-IT';rec.interimResults=true;rec.continuous=true;buf='';
+  rec.onresult=e=>{let fin='',tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?fin+=t:tmp+=t}buf+=fin;$('live').hidden=false;$('live').textContent=(buf+' '+tmp).trim()};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')flash('Microfono non permesso: usa quello della tastiera.')};
+  rec.onend=()=>{rec=null;$('mic').classList.remove('on');$('live').hidden=true;syncBtn();const t=buf;buf='';if(t.trim())handle(t)};
+  try{rec.start();$('mic').classList.add('on');flash('Ti ascolto… tocca di nuovo per finire.')}catch(e){rec=null}
+};
 
 /* accesso */
 let signup=false;
