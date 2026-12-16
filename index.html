@@ -134,6 +134,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .msg button,.out-b{color:#fff;text-decoration:underline}
 .send,.limf button{background:#fff;color:#000}
 
+/* popup spesa/entrata */
+.ask p{margin:0;font-size:18px;font-weight:600}
+.big{min-height:58px;border-radius:14px;border:1px solid #333;background:#111;color:#fff;font:600 18px Outfit,sans-serif;cursor:pointer}
+#ake{background:#fff;color:#000}
 /* torta tipo Revolut */
 .top{margin-top:0;padding-top:calc(env(safe-area-inset-top,0px) + 18px)}
 .modes{justify-content:center;margin-top:0}
@@ -206,6 +210,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="note" id="store"></p>
 </div></section>
 
+<div class="sheet" id="ask" hidden>
+  <div class="panel ask"><h2>Spesa o entrata?</h2><p id="askt"></p>
+    <div class="two"><button type="button" class="big" id="aks">− Spesa</button><button type="button" class="big" id="ake">+ Entrata</button></div>
+    <button type="button" class="del" id="akx" style="color:#8a8a8a">Annulla</button></div>
+</div>
 <div class="sheet" id="sheet" hidden>
   <form class="panel" id="ef">
     <h2>Modifica</h2>
@@ -222,7 +231,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=12"></script>
+<script src="config.js?v=13"></script>
 </body>
 </html>
 <script>
@@ -280,11 +289,12 @@ function parse(text){
   for(const p of parts){
     const imp=amountOf(p);if(!imp||imp<=0)continue;
     const low=p.toLowerCase();
-    let tipo=INRX.test(low)?'entrata':/speso|pagat|comprat|spes[ao]|preso un|presa una/.test(low)?'spesa':(lastTipo||'spesa');
+    const isIn=INRX.test(low),isOut=/speso|pagat|comprat|spes[ao]|preso|presa|dato|offert|regalat/.test(low);
+    let tipo=isIn?'entrata':isOut?'spesa':(lastTipo||'spesa');const certo=isIn||isOut;
     let cat=catPrefix(p)||(CATS.find(c=>c[1].test(low))||[])[0]||null;
     if(tipo==='entrata'&&!cat)cat='Lavoro';
     if(!cat)cat=lastCat&&tipo==='spesa'?'Altro':'Altro';
-    out.push({tipo,importo:Math.round(imp*100)/100,desc:clean(p),cat});
+    out.push({tipo,importo:Math.round(imp*100)/100,desc:clean(p),cat,certo});
     lastTipo=tipo;lastCat=cat;
   }
   return out;
@@ -364,12 +374,16 @@ async function aiParse(text){
     const {data:v,error}=await sb.functions.invoke('capisci',{body:{text:text.slice(0,1500),today,wd,cats:allCats()}});
     if(error)return null;
     const arr=Array.isArray(v?.items)?v.items:null;if(!arr)return null;
-    return arr.map(i=>({tipo:i.tipo==='entrata'?'entrata':'spesa',importo:Math.round(Math.abs(parseFloat(String(i.importo).replace(',','.')))*100)/100,
+    return arr.map(i=>({certo:i.certo!==false,tipo:i.tipo==='entrata'?'entrata':'spesa',importo:Math.round(Math.abs(parseFloat(String(i.importo).replace(',','.')))*100)/100,
       desc:String(i.desc||'').slice(0,80)||'Movimento',cat:(typeof i.cat==='string'&&i.cat.trim()&&i.cat.length<=24)?capit(i.cat.trim()):'Altro',data:/^\d{4}-\d\d-\d\d$/.test(i.data||'')?i.data:today}))
       .filter(i=>i.importo>0&&isFinite(i.importo));
   }catch(e){return null}
 }
 
+function askTipo(it){return new Promise(res=>{
+  $('askt').textContent=eur(it.importo)+' · '+it.desc;$('ask').hidden=false;
+  const done=v=>{$('ask').hidden=true;$('aks').onclick=$('ake').onclick=$('akx').onclick=null;res(v)};
+  $('aks').onclick=()=>done('spesa');$('ake').onclick=()=>done('entrata');$('akx').onclick=()=>done(null);})}
 async function handle(text){
   text=text.trim();if(!text)return;
   $('mic').disabled=true;flash('Sto capendo…');
@@ -378,11 +392,13 @@ async function handle(text){
   if(!items)items=parse(text);
   else{const pc=catPrefix(text);if(pc&&items.length===1)items[0].cat=pc}
   if(!items.length){flash('Non ho capito l’importo. Prova con “ho speso 20 euro…”.');return}
+  for(const it of items){if(it.certo===false){const t=await askTipo(it);if(!t){flash('Annullato, non ho segnato niente.');return}it.tipo=t;
+    if(t==='entrata'&&it.cat!=='Lavoro'&&/^(Cibo|Spesa|Macchina|Vestiti|Trasporti|Svago|Abbonamenti|Software|Casa e bollette|Salute e cura)$/.test(it.cat))it.cat='Altro'}}
   const now=new Date(),d=dkey(now);
   const ids=[];
   for(const it of items){
     if(!it.data&&/\bieri\b/i.test(it.desc))it.data=dkey(new Date(Date.now()-864e5));
-    const r={id:uidGen(),...it,data:it.data||d,ts:Date.now()};ids.push(r.id);
+    const {certo,...clean_}=it;const r={id:uidGen(),...clean_,data:it.data||d,ts:Date.now()};ids.push(r.id);
     try{await put(r)}catch(e){if(e.code==='23503'||/foreign key|violates/i.test(e.message||'')){await sb.auth.signOut().catch(()=>{});show(null);$('lmsg').className='err';$('lmsg').textContent='Il tuo account non esiste più: crealo di nuovo.';return}
       flash('Non sono riuscito a salvare: '+esc(e.message||e.code));return}
   }
@@ -454,12 +470,38 @@ function stopRec(){
   setTimeout(()=>{try{rec&&rec.stop()}catch(e){}},250);
   endTimer=setTimeout(finish,1800);
 }
+
+/* registrazione + trascrizione Whisper (si attiva se su Supabase c'è la chiave per la voce) */
+let stt=false,mr=null,chunks=[],stream=null,wantStop=false;
+async function checkStt(){try{const {data}=await sb.functions.invoke('trascrivi',{body:{check:true}});stt=!!(data&&data.ok)}catch(e){stt=false}}
+async function startRecMedia(){
+  sent=false;startT=Date.now();wantStop=false;$('mic').classList.add('on');$('live').hidden=false;$('live').textContent='Ti ascolto…';
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){$('mic').classList.remove('on');$('live').hidden=true;flash('Microfono non permesso: attivalo nelle impostazioni o usa quello della tastiera.');return}
+  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  mr=new MediaRecorder(stream,type?{mimeType:type}:undefined);chunks=[];
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};mr.onstop=sendAudio;mr.start(250);
+  if(navigator.vibrate)navigator.vibrate(15);
+  if(wantStop)stopRecMedia();
+}
+function stopRecMedia(){if(!mr){wantStop=true;return}if(mr.state!=='inactive')setTimeout(()=>{try{mr.stop()}catch(e){}},350)}
+async function sendAudio(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const dur=Date.now()-startT,type=(mr&&mr.mimeType)||'audio/mp4',blob=new Blob(chunks,{type});mr=null;$('mic').classList.remove('on');
+  if(dur<700||blob.size<1500){$('live').hidden=true;flash('Tieni premuto il microfono mentre parli, poi lascia.');return}
+  $('live').textContent='Trascrivo…';
+  const fd=new FormData();fd.append('file',blob,type.includes('webm')?'voce.webm':'voce.m4a');
+  let res;try{res=await sb.functions.invoke('trascrivi',{body:fd})}catch(e){res={error:e}}
+  $('live').hidden=true;
+  if(res.error||!res.data||!res.data.text){flash(res.error?'Errore nella trascrizione, riprova.':'Non ho sentito niente, riprova.');return}
+  $('t').value='';handle(res.data.text).then(syncBtn);
+}
 const mic=$('mic');
 mic.addEventListener('pointerdown',e=>{
   if($('t').value.trim())return; // c'è testo: il click lo invia
-  e.preventDefault();holding=true;try{mic.setPointerCapture(e.pointerId)}catch(_){}startRec();
+  e.preventDefault();holding=true;try{mic.setPointerCapture(e.pointerId)}catch(_){}stt?startRecMedia():startRec();
 });
-const release=e=>{if(!holding)return;holding=false;stopRec()};
+const release=e=>{if(!holding)return;holding=false;stt?stopRecMedia():stopRec()};
 mic.addEventListener('pointerup',release);mic.addEventListener('pointercancel',release);
 mic.addEventListener('contextmenu',e=>e.preventDefault());
 mic.addEventListener('click',()=>{if($('t').value.trim())handle($('t').value).then(syncBtn)});
@@ -485,14 +527,14 @@ async function show(sess){
       await sb.auth.signOut().catch(()=>{});try{localStorage.clear()}catch(e){}
       $('lmsg').className='err';$('lmsg').textContent='Devi rientrare: crea l’account o entra di nuovo.';sess=null}}
   $('login').hidden=!!sess;$('app').hidden=!sess;
-  if(sess){$('store').innerHTML='Dati salvati sul tuo database. <button class="out-b" id="logout">Esci</button>';$('logout').onclick=()=>sb.auth.signOut();load()}
+  if(sess){$('store').innerHTML='Dati salvati sul tuo database. <button class="out-b" id="logout">Esci</button>';$('logout').onclick=()=>sb.auth.signOut();load();checkStt()}
 }
 sb.auth.getSession().then(({data})=>show(data.session));
 sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')show(sess)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='12';
+const VERSION='13';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
