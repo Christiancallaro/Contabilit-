@@ -134,6 +134,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .msg button,.out-b{color:#fff;text-decoration:underline}
 .send,.limf button{background:#fff;color:#000}
 
+/* scorri a sinistra per Modifica/Elimina */
+.sw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-bottom:1px solid #1c1c1c;overscroll-behavior-x:contain}
+.sw::-webkit-scrollbar{display:none}
+.sw .it{flex:0 0 100%;scroll-snap-align:start;border-bottom:0}
+.acts2{display:flex;flex:0 0 auto;scroll-snap-align:end}
+.acts2 button{width:92px;border:0;font:600 15px Outfit,sans-serif;cursor:pointer;color:#fff}
+.sw-ed{background:#3a3a3a}.sw-del{background:#e5484d}
+/* niente limite */
+#limf,#lim{display:none!important}
 /* box colorati */
 .tot>div{border-width:1.5px}
 .tot .in{background:rgba(46,212,122,.14);border-color:#2ED47A}.tot .in .num,.tot .in small{color:#2ED47A}
@@ -238,7 +247,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=15"></script>
+<script src="config.js?v=16"></script>
 </body>
 </html>
 <script>
@@ -347,7 +356,7 @@ function render(){
   $('list').innerHTML=Object.entries(days).map(([d,rs])=>{
     const dt=new Date(d+'T12:00');const lab=d===today?'Oggi':d===yd?'Ieri':dt.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
     const net=rs.reduce((s,r)=>s+(r.tipo==='spesa'?-r.importo:r.importo),0);
-    return `<div class="day"><span>${esc(lab)}</span><span>${esc((net>0?'+':'')+eur(net))}</span></div>`+rs.map(r=>`<button class="it" data-id="${esc(r.id)}"><span class="d">${esc(r.desc)}</span><span class="a ${r.tipo==='spesa'?'out':'in'}">${r.tipo==='spesa'?'−':'+'}${esc(eur(r.importo))}</span><span class="c">${esc(r.cat)}</span></button>`).join('');
+    return `<div class="day"><span>${esc(lab)}</span><span>${esc((net>0?'+':'')+eur(net))}</span></div>`+rs.map(r=>`<div class="sw"><button class="it" data-id="${esc(r.id)}"><span class="d">${esc(r.desc)}</span><span class="a ${r.tipo==='spesa'?'out':'in'}">${r.tipo==='spesa'?'−':'+'}${esc(eur(r.importo))}</span><span class="c">${esc(r.cat)}</span></button><div class="acts2"><button class="sw-ed" data-id="${esc(r.id)}">Modifica</button><button class="sw-del" data-id="${esc(r.id)}">Elimina</button></div></div>`).join('');
   }).join('');
 }
 
@@ -432,8 +441,17 @@ $('ec').addEventListener('change',()=>{$('ecnw').hidden=$('ec').value!=='__new';
 let eTipo='spesa';
 const setTipo=t=>{eTipo=t;$('es').setAttribute('aria-pressed',t==='spesa');$('ee').setAttribute('aria-pressed',t==='entrata')};
 $('es').onclick=()=>setTipo('spesa');$('ee').onclick=()=>setTipo('entrata');
-$('list').addEventListener('click',e=>{
-  const b=e.target.closest('.it');if(!b)return;const r=rows.find(x=>x.id===b.dataset.id);if(!r)return;
+$('list').addEventListener('click',async e=>{
+  const dl=e.target.closest('.sw-del');
+  if(dl){const r=rows.find(x=>x.id===dl.dataset.id);if(!r)return;
+    try{await del(r.id);flash('Eliminato: '+esc(r.desc)+' '+esc(eur(r.importo)),null);
+      const box=$('msg').querySelector('.msg');if(box){const u=document.createElement('button');u.textContent='Annulla';u.onclick=async()=>{$('msg').innerHTML='';await put(r).catch(()=>{})};box.appendChild(u)}}
+    catch(err){flash('Non eliminato: '+esc(err.message||''))}return}
+  const sw=e.target.closest('.sw');
+  // se la riga è aperta, un tocco la richiude
+  if(sw&&sw.scrollLeft>10&&e.target.closest('.it')){sw.scrollTo({left:0,behavior:'smooth'});return}
+  const b=e.target.closest('.sw-ed')||e.target.closest('.it');if(!b)return;const r=rows.find(x=>x.id===b.dataset.id);if(!r)return;
+  if(sw)sw.scrollTo({left:0});
   editId=r.id;setTipo(r.tipo);$('ed').value=r.desc;$('ea').value=String(r.importo).replace('.',',');$('edt').value=r.data;fillCats(r.cat);$('sheet').hidden=false;
 });
 const close=()=>{$('sheet').hidden=true;editId=null};
@@ -534,7 +552,7 @@ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='15';
+const VERSION='16';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
