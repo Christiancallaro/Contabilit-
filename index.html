@@ -220,7 +220,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=3"></script>
+<script src="config.js?v=8"></script>
 </body>
 </html>
 <script>
@@ -458,6 +458,19 @@ function show(sess){
 sb.auth.getSession().then(({data})=>show(data.session));
 sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')show(sess)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
+
+/* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
+const VERSION='8';
+async function checkUpdate(){
+  try{
+    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const {v}=await r.json();if(!v||v===VERSION)return;
+    let n=0;try{n=+sessionStorage.getItem('upd_'+v)||0;sessionStorage.setItem('upd_'+v,n+1)}catch(e){}
+    if(n<2)location.replace(location.pathname+'?v='+v);
+  }catch(e){}
+}
+checkUpdate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 $('mlab').textContent=MESI[view.getMonth()]+' '+view.getFullYear();
 }
 </script>
