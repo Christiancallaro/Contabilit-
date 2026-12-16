@@ -1,5 +1,5 @@
-// Dati del progetto Supabase (URL e chiave pubblica "anon/publishable": si possono condividere)
+// Dati del progetto Supabase (URL e chiave pubblica "publishable": si possono condividere)
 window.CONFIG = {
-  SUPABASE_URL: "INCOLLA_QUI_PROJECT_URL",
-  SUPABASE_KEY: "INCOLLA_QUI_ANON_KEY"
+  SUPABASE_URL: "https://qlgtktnwyelonaeizcsr.supabase.co",
+  SUPABASE_KEY: "sb_publishable_AZVlb76g2Dae155H99c9dQ_QcXktGr-"
 };
