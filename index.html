@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Conti a voce</title>
 <meta name="description" content="Spese e guadagni dettati a voce.">
-<meta name="theme-color" content="#4fb3e8">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,11 +16,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#eaf3fb);--mut:light-dark(#5a6b80,#93a7bd);
---sky:light-dark(#4fb3e8,#14385a);--skyink:light-dark(#10223a,#eaf3fb);--line:light-dark(#e3ebf2,#1d3048);
---card:light-dark(#f4f8fb,#112238);--or:#ff7a1a;--in:light-dark(#0d6fb0,#7cc8f2)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
+--bg:#000;--ink:#fff;--mut:#8a8a8a;--sky:#000;--skyink:#fff;--line:#262626;
+--card:#111;--or:#fff;--in:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -115,6 +113,24 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .login .alt{background:none;border:0;color:inherit;font:500 15px Inter,sans-serif;text-decoration:underline;cursor:pointer;min-height:44px}
 .login p{margin:0;font-size:15px}.login .err{font-weight:600}
 .out-b{background:none;border:0;color:var(--in);font:600 14px Inter,sans-serif;cursor:pointer;padding:8px 0;min-height:44px}
+
+/* tema nero e bianco */
+.ib{background:none;width:44px;font-size:28px;font-weight:500}
+.tot>div{background:#111;border:1px solid #262626}
+.tot .out .num,.a.out,.a.in{color:#fff}
+.modes button{background:#111;border:1px solid #262626}
+.modes button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.lim .bar{background:#262626}.lim .bar i{background:#fff}.lim.over .bar i{background:#fff}.lim.over b{color:#fff;text-decoration:underline}
+.bar i,.cat.inc .bar i{background:#fff}.cat.inc .bar i{background:#8a8a8a}
+.mic,.mic.has-text{background:#000;color:#fff;border:2px solid #fff}
+.mic.on{background:#fff;color:#000;box-shadow:0 0 0 6px rgba(255,255,255,.2)}
+.ok{background:#fff;color:#000}
+.seg button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.login{background:#000;color:#fff}
+.login input{background:#111;color:#fff;border:1px solid #333}
+.login .go{background:#fff;color:#000}
+.msg button,.out-b{color:#fff;text-decoration:underline}
+.send,.limf button{background:#fff;color:#000}
 </style>
 </head>
 <body>
