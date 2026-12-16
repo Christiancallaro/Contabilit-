@@ -58,6 +58,7 @@ h2{font-size:20px;font-weight:600;margin:6px 0 12px}
 .cat{display:grid;grid-template-columns:7.5em 1fr auto;gap:10px;align-items:center;font-size:15px}
 .bar{height:14px;border-radius:7px;background:var(--card);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--or);border-radius:7px}
+.cats h3{font:600 15px Outfit,sans-serif;margin:6px 0 0;color:var(--mut)}.cat small{color:var(--mut);font-size:12px}.cat.inc .bar i{background:var(--in)}
 .cat b{font-weight:600;font-variant-numeric:tabular-nums}
 .day{margin:18px 0 4px;font-size:14px;color:var(--mut);display:flex;justify-content:space-between}
 .it{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;padding:12px 2px;cursor:pointer;min-height:44px}
@@ -138,7 +139,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button class="send" id="send">Segna</button>
   </form>
   <p class="live" id="live" hidden></p>
-  <p class="hint" id="hint">Scrivi o detta con il microfono della tastiera. Puoi dire più cose insieme: “ho speso 20 in pizzeria e poi 17 da Ronix”.</p>
+  <p class="hint" id="hint">Scrivi o detta con il microfono della tastiera. Puoi dire la categoria all’inizio (“cibo 20”, “macchina 30”, “software 12”) o più cose insieme.</p>
   <div id="msg"></div>
 </div></section>
 
@@ -160,6 +161,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <label>Descrizione<input id="ed"></label>
     <div class="two"><label>Importo €<input id="ea" inputmode="decimal"></label><label>Giorno<input id="edt" type="date"></label></div>
     <label>Categoria<select id="ec"></select></label>
+    <label id="ecnw" hidden>Nome nuova categoria<input id="ecn" placeholder="es. Palestra"></label>
     <div class="acts"><button type="button" class="del" id="edel">Elimina</button><button type="button" id="ex" class="del" style="color:var(--mut)">Chiudi</button><button class="ok">Salva</button></div>
   </form>
 </div>
@@ -176,17 +178,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 const $=id=>document.getElementById(id);
 const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const CATS=[
- ['Cibo e locali',/panzerott|pizz|mangia|ristorant|trattoria|bar\b|caff|colazion|pranzo|cena|kebab|sushi|panin|aperitiv|gelat|birr|pub|mcdonald|burger|focacc|cornett|pasticc|cocktail|bevut/],
+ ['Cibo',/panzerott|pizz|mangia|ristorant|trattoria|bar\b|caff|colazion|pranzo|cena|kebab|sushi|panin|aperitiv|gelat|birr|pub|mcdonald|burger|focacc|cornett|pasticc|cocktail|bevut|cibo/],
  ['Spesa',/supermercat|spesa al|spesa da|conad|lidl|eurospin|carrefour|coop|md\b|despar|alimentari|macelleri|frutt/],
+ ['Macchina',/macchina|auto\b|benzin|gasolio|diesel|carburant|pieno|autostrad|pedagg|parchegg|meccanic|gomm|lavaggio|bollo|assicuraz|tagliando|revisione|multa|carrozz/],
+ ['Software',/software|claude|chatgpt|openai|github|supabase|cloudflare|dominio|hosting|server|vercel|netlify|figma|adobe|canva|app store|workspace|api\b|licenz/],
  ['Vestiti',/ronix|capo|magliet|t-shirt|scarp|sneaker|pantalon|jeans|felpa|giubbott|giacca|vestit|zara|h&m|nike|adidas|cappell|tuta|calz|abbigliament/],
- ['Trasporti',/benzin|gasolio|diesel|carburant|pieno|treno|autostrad|pedagg|parchegg|taxi|uber|bus|biglietto|volo|aereo|meccanic|gomm|lavaggio|bollo|assicuraz/],
+ ['Trasporti',/treno|taxi|uber|bus\b|biglietto del|volo|aereo|metro/],
  ['Casa e bollette',/affitto|bollett|luce\b|gas\b|acqua|internet|wifi|fibra|telefon|ricaric|condominio|mobil|ikea/],
- ['Abbonamenti',/abbonament|netflix|spotify|prime|disney|dazn|sky\b|palestra|claude|chatgpt|icloud|google one|apple/],
+ ['Abbonamenti',/abbonament|netflix|spotify|prime|disney|dazn|sky\b|palestra|icloud|google one/],
  ['Svago',/cinema|discotec|serata|uscit|concert|partit|stadio|biglietti|gioc|playstation|ps5|steam|regalo|tabacc|sigarett|svap/],
  ['Salute e cura',/farmac|medic|dentist|barbier|parrucc|visita|integrator/],
  ['Lavoro',/sito|cliente|savino|lavoro|app\b|progett|fattur|gestional|neon|insegn|commission|stipendio|bonifico/],
 ];
 const CAT_NAMES=[...CATS.map(c=>c[0]),'Altro'];
+const capit=x=>x.charAt(0).toUpperCase()+x.slice(1);
+function allCats(){const set=new Set(CAT_NAMES);rows.forEach(r=>r.cat&&set.add(r.cat));return[...set]}
+// "cibo 20", "macchina: 30", "software ho speso 12" -> categoria detta all'inizio
+function catPrefix(p){
+  const m=p.trim().match(/^(?:bro[, ]+)?([a-zà-ù][a-zà-ù ]{1,22}?)\s*(?::|-|\s(?=\d|ho\b|speso|pagato|€))/i);if(!m)return null;
+  const w=m[1].trim().toLowerCase();const hit=allCats().find(c=>c.toLowerCase()===w);
+  if(hit)return hit;if(/:|-/.test(p.slice(m[0].length-1,m[0].length)))return capit(w);return null;
+}
 const INRX=/guadagn|incass|entrat|ricevut|ricevo|mi hanno (dato|pagato|fatto)|mi ha (dato|pagato|fatto)|mi è arrivat|mi sono arrivat|mi è entrat|preso \d|presi \d|stipendio|vendut|rimborso|bonifico da|pagato da/;
 const NUMW={uno:1,un:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,quindici:15,venti:20,trenta:30,quaranta:40,cinquanta:50,sessanta:60,settanta:70,ottanta:80,novanta:90,cento:100,duecento:200,trecento:300,cinquecento:500,mille:1000,duemila:2000};
 
@@ -217,8 +229,8 @@ function parse(text){
     const imp=amountOf(p);if(!imp||imp<=0)continue;
     const low=p.toLowerCase();
     let tipo=INRX.test(low)?'entrata':/speso|pagat|comprat|spes[ao]|preso un|presa una/.test(low)?'spesa':(lastTipo||'spesa');
-    let cat=(CATS.find(c=>c[1].test(low))||[])[0]||null;
-    if(tipo==='entrata'&&cat!=='Lavoro')cat=cat&&cat!=='Cibo e locali'?cat:'Lavoro';
+    let cat=catPrefix(p)||(CATS.find(c=>c[1].test(low))||[])[0]||null;
+    if(tipo==='entrata'&&!cat)cat='Lavoro';
     if(!cat)cat=lastCat&&tipo==='spesa'?'Altro':'Altro';
     out.push({tipo,importo:Math.round(imp*100)/100,desc:clean(p),cat});
     lastTipo=tipo;lastCat=cat;
@@ -245,10 +257,11 @@ function render(){
     $('limt').innerHTML=p>1?`<b>Hai superato il limite di ${esc(eur(tout-limit))}</b> (limite ${esc(eur(limit))})`:`Limite ${esc(eur(limit))} · ti restano <b>${esc(eur(limit-tout))}</b>`}
   if(document.activeElement!==$('limi'))$('limi').value=limit>0?String(limit).replace('.',','):'';
   $('lh').textContent=yr?'Mese per mese':'Movimenti';
-  const by={};m.filter(r=>r.tipo==='spesa').forEach(r=>by[r.cat]=(by[r.cat]||0)+r.importo);
-  const cs=Object.entries(by).sort((a,b)=>b[1]-a[1]);const mx=cs[0]?.[1]||1;
-  $('catw').hidden=!cs.length;
-  $('cats').innerHTML=cs.map(([c,v])=>`<div class="cat"><span>${esc(c)}</span><div class="bar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div><b>${esc(eur(v))}</b></div>`).join('');
+  const group=t=>{const by={},n={};m.filter(r=>r.tipo===t).forEach(r=>{by[r.cat]=(by[r.cat]||0)+r.importo;n[r.cat]=(n[r.cat]||0)+1});return Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>[c,v,n[c]])};
+  const cs=group('spesa'),ci=group('entrata');
+  $('catw').hidden=!cs.length&&!ci.length;
+  const bars=(arr,cls)=>{const mx=arr[0]?.[1]||1;return arr.map(([c,v,k])=>`<div class="cat ${cls}"><span>${esc(c)} <small>${k}×</small></span><div class="bar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div><b>${esc(eur(v))}</b></div>`).join('')};
+  $('cats').innerHTML=(cs.length?'<h3>Uscite</h3>'+bars(cs,''):'')+(ci.length?'<h3>Entrate</h3>'+bars(ci,'inc'):'');
   if(!m.length){$('list').innerHTML=`<div class="empty"><b>Ancora niente ${yr?'quest’anno':'questo mese'}</b>Dimmi cosa hai speso o guadagnato qui sopra.</div>`;return}
   if(yr){
     $('list').innerHTML='<div class="mrows"><div class="mr h"><span>Mese</span><span>Entrate</span><span>Uscite</span><span>Saldo</span></div>'+MESI.map((n,i)=>{
@@ -291,11 +304,11 @@ function flash(html,undo){
 async function aiParse(text){
   try{
     const now=new Date(),today=dkey(now),wd=now.toLocaleDateString('it-IT',{weekday:'long'});
-    const {data:v,error}=await sb.functions.invoke('capisci',{body:{text:text.slice(0,1500),today,wd,cats:CAT_NAMES}});
+    const {data:v,error}=await sb.functions.invoke('capisci',{body:{text:text.slice(0,1500),today,wd,cats:allCats()}});
     if(error)return null;
     const arr=Array.isArray(v?.items)?v.items:null;if(!arr)return null;
     return arr.map(i=>({tipo:i.tipo==='entrata'?'entrata':'spesa',importo:Math.round(Math.abs(parseFloat(String(i.importo).replace(',','.')))*100)/100,
-      desc:String(i.desc||'').slice(0,80)||'Movimento',cat:CAT_NAMES.includes(i.cat)?i.cat:'Altro',data:/^\d{4}-\d\d-\d\d$/.test(i.data||'')?i.data:today}))
+      desc:String(i.desc||'').slice(0,80)||'Movimento',cat:(typeof i.cat==='string'&&i.cat.trim()&&i.cat.length<=24)?capit(i.cat.trim()):'Altro',data:/^\d{4}-\d\d-\d\d$/.test(i.data||'')?i.data:today}))
       .filter(i=>i.importo>0&&isFinite(i.importo));
   }catch(e){return null}
 }
@@ -306,6 +319,7 @@ async function handle(text){
   let items=await aiParse(text);
   $('send').disabled=false;
   if(!items)items=parse(text);
+  else{const pc=catPrefix(text);if(pc&&items.length===1)items[0].cat=pc}
   if(!items.length){flash('Non ho capito l’importo. Prova con “ho speso 20 euro…”.');return}
   const now=new Date(),d=dkey(now);
   const ids=[];
@@ -332,13 +346,14 @@ $('f').addEventListener('submit',e=>{e.preventDefault();handle($('t').value)});
 $('prev').onclick=()=>{view=mode==='y'?new Date(view.getFullYear()-1,view.getMonth(),1):new Date(view.getFullYear(),view.getMonth()-1,1);render()};
 $('next').onclick=()=>{view=mode==='y'?new Date(view.getFullYear()+1,view.getMonth(),1):new Date(view.getFullYear(),view.getMonth()+1,1);render()};
 
-$('ec').innerHTML=CAT_NAMES.map(c=>`<option>${esc(c)}</option>`).join('');
+const fillCats=sel=>{$('ec').innerHTML=allCats().map(c=>`<option>${esc(c)}</option>`).join('')+'<option value="__new">+ Nuova categoria…</option>';$('ec').value=sel;$('ecnw').hidden=true;$('ecn').value=''};
+$('ec').addEventListener('change',()=>{$('ecnw').hidden=$('ec').value!=='__new';if($('ec').value==='__new')$('ecn').focus()});
 let eTipo='spesa';
 const setTipo=t=>{eTipo=t;$('es').setAttribute('aria-pressed',t==='spesa');$('ee').setAttribute('aria-pressed',t==='entrata')};
 $('es').onclick=()=>setTipo('spesa');$('ee').onclick=()=>setTipo('entrata');
 $('list').addEventListener('click',e=>{
   const b=e.target.closest('.it');if(!b)return;const r=rows.find(x=>x.id===b.dataset.id);if(!r)return;
-  editId=r.id;setTipo(r.tipo);$('ed').value=r.desc;$('ea').value=String(r.importo).replace('.',',');$('edt').value=r.data;$('ec').value=r.cat;$('sheet').hidden=false;
+  editId=r.id;setTipo(r.tipo);$('ed').value=r.desc;$('ea').value=String(r.importo).replace('.',',');$('edt').value=r.data;fillCats(r.cat);$('sheet').hidden=false;
 });
 const close=()=>{$('sheet').hidden=true;editId=null};
 $('ex').onclick=close;$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')close()});
@@ -346,7 +361,7 @@ $('edel').onclick=async()=>{const id=editId;close();await del(id).catch(()=>{});
 $('ef').addEventListener('submit',async e=>{
   e.preventDefault();const r=rows.find(x=>x.id===editId);if(!r)return close();
   const imp=parseFloat($('ea').value.replace(/\./g,'').replace(',','.'));if(!(imp>0)){$('ea').focus();return}
-  const n={...r,tipo:eTipo,desc:$('ed').value.trim()||r.desc,importo:Math.round(imp*100)/100,data:$('edt').value||r.data,cat:$('ec').value};
+  const n={...r,tipo:eTipo,desc:$('ed').value.trim()||r.desc,importo:Math.round(imp*100)/100,data:$('edt').value||r.data,cat:$('ec').value==='__new'?(capit($('ecn').value.trim().slice(0,24))||r.cat):$('ec').value};
   close();await put(n).catch(err=>flash('Non salvato: '+esc(err.message||err.code)));
 });
 

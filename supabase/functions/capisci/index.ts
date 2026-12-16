@@ -17,7 +17,7 @@ Regole:
 - tipo: "spesa" se ha pagato/comprato/speso, "entrata" se ha guadagnato/incassato/ricevuto soldi.
 - importo: numero in euro, positivo. Interpreta anche i numeri scritti a parole.
 - desc: descrizione breve e pulita in italiano (max 50 caratteri), senza "bro", "uhm" e intercalari. Es. "Panzerotto in pizzeria", "Capo da Ronix", "Lavoro sito".
-- cat: esattamente una tra ${JSON.stringify(cats)}. Per le entrate da lavoro usa "Lavoro".
+- cat: preferibilmente una tra ${JSON.stringify(cats)}. Se la frase inizia con una categoria (es. "cibo 20", "macchina 30", "software 12") usa quella. Se nessuna va bene, inventa una categoria nuova breve (1-2 parole, iniziale maiuscola, es. "Palestra", "Regali"). Per le entrate da lavoro usa "Lavoro".
 - data: YYYY-MM-DD; oggi, salvo che dica ieri, l'altro ieri, sabato scorso ecc.
 Se non c'è nessun importo restituisci items vuoto.
 Rispondi SOLO con JSON valido, senza altro testo: {"items":[{"tipo":"spesa","importo":20,"desc":"...","cat":"...","data":"${today}"}]}
