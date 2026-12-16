@@ -134,6 +134,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .msg button,.out-b{color:#fff;text-decoration:underline}
 .send,.limf button{background:#fff;color:#000}
 
+/* box colorati */
+.tot>div{border-width:1.5px}
+.tot .in{background:rgba(46,212,122,.14);border-color:#2ED47A}.tot .in .num,.tot .in small{color:#2ED47A}
+.tot .out{background:rgba(255,92,138,.14);border-color:#FF5C8A}.tot .out .num,.tot .out small{color:#FF5C8A}
+.tot .sal.pos{background:rgba(46,212,122,.14);border-color:#2ED47A}.tot .sal.pos .num{color:#2ED47A}
+.tot .sal.neg{background:rgba(255,92,138,.14);border-color:#FF5C8A}.tot .sal.neg .num{color:#FF5C8A}
+.tot small{font-weight:600}
+/* niente microfono in-app: solo invio */
+.mic .i-mic{display:none!important}.mic .i-send{display:block!important}
 /* popup spesa/entrata */
 .ask p{margin:0;font-size:18px;font-weight:600}
 .big{min-height:58px;border-radius:14px;border:1px solid #333;background:#111;color:#fff;font:600 18px Outfit,sans-serif;cursor:pointer}
@@ -181,20 +190,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button class="ib" id="next" aria-label="Mese successivo">›</button>
   </div>
   <div class="cats" id="cats"></div>
-  <div class="tot"><div class="in"><small>Entrate</small><div class="num" id="tin">0 €</div></div><div class="out"><small>Uscite</small><div class="num" id="tout">0 €</div></div><div><small id="slab">Saldo</small><div class="num" id="saldo">0 €</div></div></div>
+  <div class="tot"><div class="in" id="bin"><small>Entrate</small><div class="num" id="tin">0 €</div></div><div class="out" id="bout"><small>Uscite</small><div class="num" id="tout">0 €</div></div><div class="sal" id="bsal"><small id="slab">Saldo</small><div class="num" id="saldo">0 €</div></div></div>
   <div class="lim" id="lim" hidden><span id="limt"></span><div class="bar"><i id="limb"></i></div></div>
 </div></header>
 
-<section class="band say"><div class="wrap">
-  <p class="hint" id="hint">Scrivi in basso, oppure tieni premuto il microfono mentre parli e lascialo per inviare. Puoi dire la categoria all’inizio (“cibo 20”, “macchina 30”, “software 12”) o più cose insieme.</p>
-</div></section>
+<p id="hint" hidden></p>
 <div class="dock">
   <div class="dwrap">
     <div id="msg"></div>
     <p class="live" id="live" hidden></p>
     <form id="f" autocomplete="off">
       <input id="t" placeholder="Bro, ho speso 20 € in pizzeria…" enterkeyhint="send">
-      <button type="button" class="mic" id="mic" aria-label="Parla"><svg class="i-mic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04a7.5 7.5 0 0 0 6.75-7.46z"/></svg><svg class="i-send" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg></button>
+      <button type="button" class="mic" id="mic" aria-label="Segna"><svg class="i-mic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V22h1.5v-3.04a7.5 7.5 0 0 0 6.75-7.46z"/></svg><svg class="i-send" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg></button>
     </form>
   </div>
 </div>
@@ -231,7 +238,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=13"></script>
+<script src="config.js?v=15"></script>
 </body>
 </html>
 <script>
@@ -314,7 +321,7 @@ function render(){
   const pre=yr?view.getFullYear()+'-':view.getFullYear()+'-'+pad(view.getMonth()+1);
   const m=rows.filter(r=>(r.data||'').startsWith(pre)).sort((a,b)=>b.data.localeCompare(a.data)||b.ts-a.ts);
   const tin=sum(m,'entrata'),tout=sum(m,'spesa');
-  $('tin').textContent=eur(tin);$('tout').textContent=eur(tout);$('saldo').textContent=(tin-tout>0?'+':'')+eur(tin-tout);
+  $('tin').textContent=eur(tin);$('tout').textContent=eur(tout);$('saldo').textContent=(tin-tout>0?'+':'')+eur(tin-tout);$('bsal').classList.toggle('pos',tin-tout>=0);$('bsal').classList.toggle('neg',tin-tout<0);
   $('lim').hidden=!(limit>0)||yr;
   if(limit>0&&!yr){const p=tout/limit;$('lim').classList.toggle('over',p>1);$('limb').style.width=Math.min(100,p*100).toFixed(1)+'%';
     $('limt').innerHTML=p>1?`<b>Hai superato il limite di ${esc(eur(tout-limit))}</b> (limite ${esc(eur(limit))})`:`Limite ${esc(eur(limit))} · ti restano <b>${esc(eur(limit-tout))}</b>`}
@@ -326,7 +333,7 @@ function render(){
   $('dtot').textContent=eur(tot);
   const R=80,C=2*Math.PI*R;let acc=0;const gap=cs.length>1?2.5:0;
   $('dn').innerHTML=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="#1c1c1c" stroke-width="22"/>`+cs.map(([c,v],i)=>{const len=v/tot*C;const seg=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="${PAL[i%PAL.length]}" stroke-width="22" stroke-dasharray="${Math.max(len-gap,0.5).toFixed(2)} ${(C-len+gap).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 100 100)"/>`;acc+=len;return seg}).join('');
-  const row=(c,v,k,col,pct)=>`<div class="lg"><i style="background:${col}"></i><span>${esc(c)} <small>${k}×</small></span><b>${esc(eur(v))}</b><em>${pct}</em></div>`;
+  const row=(c,v,k,col,pct)=>`<div class="lg"><i style="background:${col}"></i><span><span style="color:${col};font-weight:600">${esc(c)}</span> <small>${k}×</small></span><b>${esc(eur(v))}</b><em>${pct}</em></div>`;
   $('cats').innerHTML=(cs.length?cs.map(([c,v,k],i)=>row(c,v,k,PAL[i%PAL.length],Math.round(v/tot*100)+'%')).join(''):'<p class="none">Nessuna spesa in questo periodo</p>')
     +(ci.length?'<h3>Entrate</h3>'+ci.map(([c,v,k])=>row(c,v,k,'#ffffff','')).join(''):'');
   if(!m.length){$('list').innerHTML=`<div class="empty"><b>Ancora niente ${yr?'quest’anno':'questo mese'}</b>Dimmi cosa hai speso o guadagnato qui sopra.</div>`;return}
@@ -443,7 +450,7 @@ $('ef').addEventListener('submit',async e=>{
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let lastErr='',rec=null,heard='',base='',holding=false,startT=0,endTimer=null,sent=false;
-const syncBtn=()=>{const has=!!$('t').value.trim();$('mic').classList.toggle('has-text',has);$('mic').setAttribute('aria-label',has?'Segna':'Tieni premuto per parlare')};
+const syncBtn=()=>{const has=!!$('t').value.trim();$('mic').classList.toggle('has-text',has);$('mic').setAttribute('aria-label',has?'Segna':'Segna')};
 $('t').addEventListener('input',syncBtn);
 $('f').addEventListener('submit',()=>setTimeout(syncBtn,0));
 function finish(){ // invia una sola volta quello che ha sentito
@@ -497,14 +504,7 @@ async function sendAudio(){
   $('t').value='';handle(res.data.text).then(syncBtn);
 }
 const mic=$('mic');
-mic.addEventListener('pointerdown',e=>{
-  if($('t').value.trim())return; // c'è testo: il click lo invia
-  e.preventDefault();holding=true;try{mic.setPointerCapture(e.pointerId)}catch(_){}stt?startRecMedia():startRec();
-});
-const release=e=>{if(!holding)return;holding=false;stt?stopRecMedia():stopRec()};
-mic.addEventListener('pointerup',release);mic.addEventListener('pointercancel',release);
-mic.addEventListener('contextmenu',e=>e.preventDefault());
-mic.addEventListener('click',()=>{if($('t').value.trim())handle($('t').value).then(syncBtn)});
+mic.addEventListener('click',()=>{if($('t').value.trim())handle($('t').value).then(syncBtn);else $('t').focus()});
 
 /* accesso */
 let signup=false;
@@ -534,7 +534,7 @@ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='13';
+const VERSION='15';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
