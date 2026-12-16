@@ -48,6 +48,8 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0;font-weight:700}
 .dock .mic{width:52px;height:52px}
 .mic .i-send{display:none}.mic.has-text .i-send{display:block}.mic.has-text .i-mic{display:none}.mic.has-text{background:var(--ink);color:var(--bg)}
 .mic svg{pointer-events:none}
+.mic{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mic.on{transform:scale(1.15);transition:transform .12s}
 form{display:flex;gap:10px;align-items:stretch}
 #t{flex:1;font:16px Inter,sans-serif;padding:14px 16px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:56px}
 #t:focus{outline:none;border-color:var(--sky)}
@@ -180,7 +182,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </div></header>
 
 <section class="band say"><div class="wrap">
-  <p class="hint" id="hint">Scrivi in basso o tocca il microfono. Puoi dire la categoria all’inizio (“cibo 20”, “macchina 30”, “software 12”) o più cose insieme.</p>
+  <p class="hint" id="hint">Scrivi in basso, oppure tieni premuto il microfono mentre parli e lascialo per inviare. Puoi dire la categoria all’inizio (“cibo 20”, “macchina 30”, “software 12”) o più cose insieme.</p>
 </div></section>
 <div class="dock">
   <div class="dwrap">
@@ -220,7 +222,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=10"></script>
+<script src="config.js?v=11"></script>
 </body>
 </html>
 <script>
@@ -421,21 +423,45 @@ $('ef').addEventListener('submit',async e=>{
   close();await put(n).catch(err=>flash('Non salvato: '+esc(err.message||err.code)));
 });
 
-/* barra in basso tipo WhatsApp: microfono se vuota, invio se c'è testo */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,buf='';
-const syncBtn=()=>{const has=!!$('t').value.trim();$('mic').classList.toggle('has-text',has);$('mic').setAttribute('aria-label',has?'Segna':rec?'Ferma':'Parla')};
+/* barra in basso tipo WhatsApp: tieni premuto il microfono per parlare, lasci e invia; con testo scritto il tasto invia */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,heard='',base='',holding=false,startT=0,endTimer=null,sent=false;
+const syncBtn=()=>{const has=!!$('t').value.trim();$('mic').classList.toggle('has-text',has);$('mic').setAttribute('aria-label',has?'Segna':'Tieni premuto per parlare')};
 $('t').addEventListener('input',syncBtn);
 $('f').addEventListener('submit',()=>setTimeout(syncBtn,0));
-$('mic').onclick=()=>{
-  if($('t').value.trim()){handle($('t').value).then(syncBtn);return}
-  if(!SR){$('t').focus();flash('Tocca il microfono della tastiera per dettare.');return}
-  if(rec){rec.stop();return}
-  rec=new SR();rec.lang='it-IT';rec.interimResults=true;rec.continuous=true;buf='';
-  rec.onresult=e=>{let fin='',tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?fin+=t:tmp+=t}buf+=fin;$('live').hidden=false;$('live').textContent=(buf+' '+tmp).trim()};
-  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')flash('Microfono non permesso: usa quello della tastiera.')};
-  rec.onend=()=>{rec=null;$('mic').classList.remove('on');$('live').hidden=true;syncBtn();const t=buf;buf='';if(t.trim())handle(t)};
-  try{rec.start();$('mic').classList.add('on');flash('Ti ascolto… tocca di nuovo per finire.')}catch(e){rec=null}
-};
+function finish(){ // invia una sola volta quello che ha sentito
+  if(sent)return;sent=true;clearTimeout(endTimer);
+  $('mic').classList.remove('on');$('live').hidden=true;
+  const t=heard.trim();heard='';
+  if(rec){try{rec.abort()}catch(e){}rec=null}
+  if(t)handle(t).then(syncBtn);
+  else if(Date.now()-startT<600)flash('Tieni premuto il microfono mentre parli, poi lascia.');
+  else flash('Non ho sentito niente, riprova parlando un po’ più vicino.');
+}
+function startRec(){
+  if(!SR){$('t').focus();flash('Qui il microfono dell’app non va: usa quello della tastiera.');return}
+  heard='';base='';sent=false;startT=Date.now();
+  rec=new SR();rec.lang='it-IT';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+  rec.onresult=e=>{heard=base+Array.from(e.results).map(r=>r[0].transcript).join(' ').replace(/\s+/g,' ');$('live').hidden=!heard;$('live').textContent=heard};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){sent=true;rec=null;$('mic').classList.remove('on');flash('Microfono non permesso: attivalo nelle impostazioni o usa quello della tastiera.')}};
+  rec.onend=()=>{if(holding&&rec){base=heard?heard+' ':'';try{rec.start()}catch(e){}return}finish()};
+  try{rec.start();$('mic').classList.add('on');$('live').hidden=false;$('live').textContent='Ti ascolto…';if(navigator.vibrate)navigator.vibrate(15)}catch(e){rec=null}
+}
+function stopRec(){
+  if(!rec)return;
+  // aspetta un attimo le ultime parole, poi invia comunque
+  setTimeout(()=>{try{rec&&rec.stop()}catch(e){}},250);
+  endTimer=setTimeout(finish,1800);
+}
+const mic=$('mic');
+mic.addEventListener('pointerdown',e=>{
+  if($('t').value.trim())return; // c'è testo: il click lo invia
+  e.preventDefault();holding=true;try{mic.setPointerCapture(e.pointerId)}catch(_){}startRec();
+});
+const release=e=>{if(!holding)return;holding=false;stopRec()};
+mic.addEventListener('pointerup',release);mic.addEventListener('pointercancel',release);
+mic.addEventListener('contextmenu',e=>e.preventDefault());
+mic.addEventListener('click',()=>{if($('t').value.trim())handle($('t').value).then(syncBtn)});
 
 /* accesso */
 let signup=false;
@@ -465,7 +491,7 @@ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='10';
+const VERSION='11';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
