@@ -26,3 +26,6 @@ create policy "solo i miei movimenti" on public.movimenti
 drop policy if exists "solo le mie impostazioni" on public.impostazioni;
 create policy "solo le mie impostazioni" on public.impostazioni
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+grant select, insert, update, delete on public.movimenti to authenticated;
+grant select, insert, update, delete on public.impostazioni to authenticated;
