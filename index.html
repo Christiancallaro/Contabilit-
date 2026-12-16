@@ -220,7 +220,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 </body>
 </html>
 <script>
@@ -381,7 +381,8 @@ async function handle(text){
   for(const it of items){
     if(!it.data&&/\bieri\b/i.test(it.desc))it.data=dkey(new Date(Date.now()-864e5));
     const r={id:uidGen(),...it,data:it.data||d,ts:Date.now()};ids.push(r.id);
-    try{await put(r)}catch(e){flash('Non sono riuscito a salvare: '+esc(e.message||e.code));return}
+    try{await put(r)}catch(e){if(e.code==='23503'||/foreign key|violates/i.test(e.message||'')){await sb.auth.signOut().catch(()=>{});show(null);$('lmsg').className='err';$('lmsg').textContent='Il tuo account non esiste più: crealo di nuovo.';return}
+      flash('Non sono riuscito a salvare: '+esc(e.message||e.code));return}
   }
   view=new Date(now.getFullYear(),now.getMonth(),1);render();
   const pre=dkey(now).slice(0,7),spent=sum(rows.filter(r=>(r.data||'').startsWith(pre)),'spesa');
@@ -451,7 +452,11 @@ $('lf').addEventListener('submit',async e=>{
       :/rate|too many/i.test(c+m)?'Troppi tentativi, aspetta un minuto e riprova.':m;return}
   if(signup&&!r.data.session){$('lmsg').className='';$('lmsg').textContent='Ti ho mandato una email: conferma l’indirizzo, poi torna qui ed entra.';signup=true;$('lsw').click();}
 });
-function show(sess){
+async function show(sess){
+  if(sess){const {error}=await sb.auth.getUser();
+    if(error&&(error.status===401||error.status===403||/not.*exist|not found|invalid/i.test(error.message||''))){
+      await sb.auth.signOut().catch(()=>{});try{localStorage.clear()}catch(e){}
+      $('lmsg').className='err';$('lmsg').textContent='Devi rientrare: crea l’account o entra di nuovo.';sess=null}}
   $('login').hidden=!!sess;$('app').hidden=!sess;
   if(sess){$('store').innerHTML='Dati salvati sul tuo database. <button class="out-b" id="logout">Esci</button>';$('logout').onclick=()=>sb.auth.signOut();load()}
 }
@@ -460,7 +465,7 @@ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='8';
+const VERSION='9';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
