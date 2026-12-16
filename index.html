@@ -122,7 +122,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <form id="lf">
     <h1>Conti a voce</h1>
     <p id="lmsg">Entra con la tua email e una password.</p>
-    <input id="lem" type="email" autocomplete="email" placeholder="Email" required>
+    <input id="lem" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Email" required>
     <input id="lpw" type="password" autocomplete="current-password" placeholder="Password (almeno 6 caratteri)" minlength="6" required>
     <button class="go" id="lgo">Entra</button>
     <button type="button" class="alt" id="lsw">Prima volta? Crea l’account</button>
@@ -399,7 +399,12 @@ $('lf').addEventListener('submit',async e=>{
   e.preventDefault();$('lgo').disabled=true;const email=$('lem').value.trim(),password=$('lpw').value;
   const r=signup?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
   $('lgo').disabled=false;
-  if(r.error){$('lmsg').className='err';$('lmsg').textContent=r.error.message==='Invalid login credentials'?'Email o password sbagliate.':r.error.message;return}
+  if(r.error){const c=r.error.code||'',m=r.error.message||'';$('lmsg').className='err';
+    $('lmsg').textContent=/invalid_credentials|Invalid login/.test(c+m)?'Email o password sbagliate. Attento: se Safari ti aveva suggerito una password, usa quella salvata.'
+      :/user_already_exists|already registered/i.test(c+m)?'Questa email ha già un account: tocca “Ho già un account” ed entra.'
+      :/weak_password|at least 6/i.test(c+m)?'La password deve avere almeno 6 caratteri.'
+      :/email_address_invalid|invalid.*email/i.test(c+m)?'Email non valida.'
+      :/rate|too many/i.test(c+m)?'Troppi tentativi, aspetta un minuto e riprova.':m;return}
   if(signup&&!r.data.session){$('lmsg').className='';$('lmsg').textContent='Ti ho mandato una email: conferma l’indirizzo, poi torna qui ed entra.';signup=true;$('lsw').click();}
 });
 function show(sess){
