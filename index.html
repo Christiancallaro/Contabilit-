@@ -131,6 +131,26 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .login .go{background:#fff;color:#000}
 .msg button,.out-b{color:#fff;text-decoration:underline}
 .send,.limf button{background:#fff;color:#000}
+
+/* torta tipo Revolut */
+.top{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}
+.modes{justify-content:center;margin-top:0}
+.ring{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;margin:14px 0 6px}
+.donut{position:relative;width:min(72vw,280px);aspect-ratio:1;margin:0 auto}
+.donut svg{width:100%;height:100%;display:block}
+.dc{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:2px}
+.dc small{font-size:13px;color:#8a8a8a}.dc b{font-size:clamp(30px,9vw,40px);font-weight:700;line-height:1.1}
+#mlab{font:500 14px Inter,sans-serif;color:#bdbdbd;min-width:0;text-align:center}
+.cats{display:grid;gap:2px;padding:6px 0 10px}
+.lg{display:grid;grid-template-columns:12px minmax(0,1fr) auto 3.2em;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid #1c1c1c;font-size:15px}
+.lg i{width:12px;height:12px;border-radius:50%}
+.lg small{color:#8a8a8a;font-size:12px}.lg b{font-weight:600;font-variant-numeric:tabular-nums}
+.lg em{font-style:normal;color:#8a8a8a;text-align:right;font-size:14px}
+.cats h3{font:600 14px Outfit,sans-serif;margin:14px 0 2px;color:#8a8a8a}
+.none{color:#8a8a8a;text-align:center;margin:4px 0}
+.tot{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tot .num{font-size:clamp(17px,4.8vw,22px)}
+.tot>div{padding:10px 12px}
 </style>
 </head>
 <body>
@@ -147,12 +167,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div id="app" hidden>
 
 <header class="top band"><div class="wrap">
-  <div class="mrow"><h1>I miei conti</h1>
-    <div class="mon"><button class="ib" id="prev" aria-label="Mese precedente">‹</button><span id="mlab"></span><button class="ib" id="next" aria-label="Mese successivo">›</button></div>
-  </div>
   <div class="modes"><button id="mm" aria-pressed="true">Mese</button><button id="my" aria-pressed="false">Anno</button></div>
-  <div class="saldo"><small id="slab">Saldo del mese</small><div class="num" id="saldo">0 €</div></div>
-  <div class="tot"><div class="in"><small>Entrate</small><div class="num" id="tin">0 €</div></div><div class="out"><small>Uscite</small><div class="num" id="tout">0 €</div></div></div>
+  <div class="ring">
+    <button class="ib" id="prev" aria-label="Mese precedente">‹</button>
+    <div class="donut"><svg id="dn" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <div class="dc"><small id="mlab"></small><b class="num" id="dtot">0 €</b><small>spesi</small></div></div>
+    <button class="ib" id="next" aria-label="Mese successivo">›</button>
+  </div>
+  <div class="cats" id="cats"></div>
+  <div class="tot"><div class="in"><small>Entrate</small><div class="num" id="tin">0 €</div></div><div class="out"><small>Uscite</small><div class="num" id="tout">0 €</div></div><div><small id="slab">Saldo</small><div class="num" id="saldo">0 €</div></div></div>
   <div class="lim" id="lim" hidden><span id="limt"></span><div class="bar"><i id="limb"></i></div></div>
 </div></header>
 
@@ -171,7 +194,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </div>
 
 <section class="band"><div class="wrap">
-  <div id="catw"><h2>Dove vanno i soldi</h2><div class="cats" id="cats"></div></div>
+  <div id="catw" hidden></div>
   <form class="limf" id="limf"><label>Limite di spesa al mese (€)<input id="limi" inputmode="decimal" placeholder="es. 800"></label><button>Imposta</button></form>
 </div></section>
 
@@ -267,12 +290,13 @@ function parse(text){
 
 let rows=[],view=new Date(),editId=null,mode='m',limit=0;
 view=new Date(view.getFullYear(),view.getMonth(),1);
+const PAL=['#7B61FF','#00C2FF','#FF5C8A','#FFB020','#2ED47A','#FF7A45','#4D7CFE','#C86BFA','#F2E94E','#38E1C6','#9AA0A6'];
 const sum=(a,t)=>a.filter(r=>r.tipo===t).reduce((s,r)=>s+r.importo,0);
 
 function render(){
   const yr=mode==='y';
   $('mlab').textContent=yr?String(view.getFullYear()):MESI[view.getMonth()]+' '+view.getFullYear();
-  $('slab').textContent=yr?'Saldo dell’anno':'Saldo del mese';
+  $('slab').textContent='Saldo';
   $('mm').setAttribute('aria-pressed',!yr);$('my').setAttribute('aria-pressed',yr);
   $('prev').setAttribute('aria-label',yr?'Anno precedente':'Mese precedente');$('next').setAttribute('aria-label',yr?'Anno successivo':'Mese successivo');
   const pre=yr?view.getFullYear()+'-':view.getFullYear()+'-'+pad(view.getMonth()+1);
@@ -286,9 +310,13 @@ function render(){
   $('lh').textContent=yr?'Mese per mese':'Movimenti';
   const group=t=>{const by={},n={};m.filter(r=>r.tipo===t).forEach(r=>{by[r.cat]=(by[r.cat]||0)+r.importo;n[r.cat]=(n[r.cat]||0)+1});return Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>[c,v,n[c]])};
   const cs=group('spesa'),ci=group('entrata');
-  $('catw').hidden=!cs.length&&!ci.length;
-  const bars=(arr,cls)=>{const mx=arr[0]?.[1]||1;return arr.map(([c,v,k])=>`<div class="cat ${cls}"><span>${esc(c)} <small>${k}×</small></span><div class="bar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div><b>${esc(eur(v))}</b></div>`).join('')};
-  $('cats').innerHTML=(cs.length?'<h3>Uscite</h3>'+bars(cs,''):'')+(ci.length?'<h3>Entrate</h3>'+bars(ci,'inc'):'');
+  const tot=cs.reduce((x,c)=>x+c[1],0);
+  $('dtot').textContent=eur(tot);
+  const R=80,C=2*Math.PI*R;let acc=0;const gap=cs.length>1?2.5:0;
+  $('dn').innerHTML=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="#1c1c1c" stroke-width="22"/>`+cs.map(([c,v],i)=>{const len=v/tot*C;const seg=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="${PAL[i%PAL.length]}" stroke-width="22" stroke-dasharray="${Math.max(len-gap,0.5).toFixed(2)} ${(C-len+gap).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 100 100)"/>`;acc+=len;return seg}).join('');
+  const row=(c,v,k,col,pct)=>`<div class="lg"><i style="background:${col}"></i><span>${esc(c)} <small>${k}×</small></span><b>${esc(eur(v))}</b><em>${pct}</em></div>`;
+  $('cats').innerHTML=(cs.length?cs.map(([c,v,k],i)=>row(c,v,k,PAL[i%PAL.length],Math.round(v/tot*100)+'%')).join(''):'<p class="none">Nessuna spesa in questo periodo</p>')
+    +(ci.length?'<h3>Entrate</h3>'+ci.map(([c,v,k])=>row(c,v,k,'#ffffff','')).join(''):'');
   if(!m.length){$('list').innerHTML=`<div class="empty"><b>Ancora niente ${yr?'quest’anno':'questo mese'}</b>Dimmi cosa hai speso o guadagnato qui sopra.</div>`;return}
   if(yr){
     $('list').innerHTML='<div class="mrows"><div class="mr h"><span>Mese</span><span>Entrate</span><span>Uscite</span><span>Saldo</span></div>'+MESI.map((n,i)=>{
