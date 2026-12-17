@@ -261,7 +261,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=17"></script>
+<script src="config.js?v=18"></script>
 </body>
 </html>
 <script>
@@ -420,19 +420,22 @@ const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 const STOP=new Set(('quanto quanta quanti quante ho abbiamo hai ha guadagnato guadagnati guadagnata incassato incassati preso presi ricevuto ricevuti '+
  'speso spesi spesa spese pagato pagati comprato fatto fatti dato in totale tot somma soldi euro da dal dalla dallo dai dagli dalle di del della dello dei degli delle '+
  'per con a al alla allo ai agli alle su sul sulla il lo la i gli le un uno una e ed che mi me tutto tutti totali finora fino ora adesso quest questo questa '+
- 'mese anno oggi ieri settimana sempre lavoro lavori bro fra dimmi fammi sapere vedere calcola calcolami fai fare mi mostra elenco lista ce c tra quel quello quella').split(' '));
-function isQuery(t){return /\?\s*$/.test(t)||/^\s*(bro[, ]+)?(quanto|quanta|quanti|quante|totale|somma|dimmi quanto|fammi (il )?(totale|vedere)|calcola)/i.test(t)}
+ 'mese anno oggi ieri settimana scorsa scorso giorno giornata sempre lavoro lavori bro fra dimmi fammi sapere vedere calcola calcolami fai fare mi mostra elenco lista ce c tra quel quello quella').split(' '));
+function isQuery(t){return /\?\s*$/.test(t)||/^\s*(bro[, ]+)?(quanto|quanta|quanti|quante|totale|somma|dimmi quanto|fammi (il )?(totale|vedere)|calcola)/i.test(t)||(/\btotal[ei]\b/i.test(t)&&!/\d/.test(t))}
 function answer(text){
   const low=norm(text);
   const tipo=/guadagn|incass|entrat|ricevut|pagato da|mi ha(nno)? (dato|pagato)|lavor/.test(low)?'entrata':/spes|pagat|comprat|uscit/.test(low)?'spesa':null;
-  const now=new Date();let from=null,lab='in totale';
-  if(/questo mese|sto mese|del mese|nel mese/.test(low)){from=dkey(new Date(now.getFullYear(),now.getMonth(),1));lab='questo mese'}
-  else if(/quest'?\s?anno|st'?anno|dell'?anno|nell'?anno/.test(low)){from=now.getFullYear()+'-01-01';lab='quest’anno'}
-  else if(/settimana/.test(low)){from=dkey(new Date(Date.now()-6*864e5));lab='negli ultimi 7 giorni'}
-  else if(/\boggi\b/.test(low)){from=dkey(now);lab='oggi'}
+  const now=new Date();let from=null,to=null,lab='in totale';
+  if(/mese scorso|scorso mese/.test(low)){from=dkey(new Date(now.getFullYear(),now.getMonth()-1,1));to=dkey(new Date(now.getFullYear(),now.getMonth(),0));lab='il mese scorso'}
+  else if(/settimana scorsa|scorsa settimana/.test(low)){const m=new Date(now);m.setDate(m.getDate()-((m.getDay()+6)%7)-7);const e2=new Date(m);e2.setDate(m.getDate()+6);from=dkey(m);to=dkey(e2);lab='la settimana scorsa'}
+  else if(/\bmese\b/.test(low)){from=dkey(new Date(now.getFullYear(),now.getMonth(),1));lab='questo mese'}
+  else if(/\banno\b/.test(low)){from=now.getFullYear()+'-01-01';lab='quest’anno'}
+  else if(/settimana/.test(low)){const m=new Date(now);m.setDate(m.getDate()-((m.getDay()+6)%7));from=dkey(m);lab='questa settimana'}
+  else if(/\bieri\b/.test(low)){from=to=dkey(new Date(Date.now()-864e5));lab='ieri'}
+  else if(/\boggi\b|\bgiorno\b|giornat/.test(low)){from=to=dkey(now);lab='oggi'}
   const words=low.replace(/[^a-z0-9' ]/g,' ').split(/\s+/).map(w=>w.replace(/^[a-z]'/,'')).filter(w=>w.length>=3&&!STOP.has(w));
   const hay=r=>norm(r.desc+' '+r.cat);
-  let pool=rows.filter(r=>(!tipo||r.tipo===tipo)&&(!from||r.data>=from));
+  let pool=rows.filter(r=>(!tipo||r.tipo===tipo)&&(!from||r.data>=from)&&(!to||r.data<=to));
   let hits=words.length?pool.filter(r=>words.every(w=>hay(r).includes(w))):pool;
   if(words.length&&!hits.length)hits=pool.filter(r=>words.some(w=>hay(r).includes(w)));
   hits.sort((a,b)=>b.data.localeCompare(a.data));
@@ -602,7 +605,7 @@ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='17';
+const VERSION='18';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
