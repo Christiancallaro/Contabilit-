@@ -24,7 +24,7 @@ Dalla frase estrai OGNI movimento di denaro. Oggi è ${wd} ${today}.
 Regole:
 - tipo: "spesa" se ha pagato/comprato/speso, "entrata" se ha guadagnato/incassato/ricevuto soldi.
 - importo: numero in euro, positivo. Interpreta anche i numeri scritti a parole.
-- desc: descrizione breve e pulita in italiano (max 50 caratteri), senza "bro", "uhm" e intercalari. Es. "Panzerotto in pizzeria", "Capo da Ronix", "Lavoro sito".
+- desc: descrizione breve e pulita in italiano (max 50 caratteri); tieni SEMPRE i nomi di persone, clienti, aziende, negozi o lavori citati (es. "Lavoro sito Loconte", "Pagamento Rossi"), senza "bro", "uhm" e intercalari. Es. "Panzerotto in pizzeria", "Capo da Ronix", "Lavoro sito".
 - cat: preferibilmente una tra ${JSON.stringify(cats)}. Se la frase inizia con una categoria (es. "cibo 20", "macchina 30", "software 12") usa quella. Se nessuna va bene, inventa una categoria nuova breve (1-2 parole, iniziale maiuscola, es. "Palestra", "Regali"). Per le entrate da lavoro usa "Lavoro".
 - data: YYYY-MM-DD; oggi, salvo che dica ieri, l'altro ieri, sabato scorso ecc.
 - certo: true solo se dalla frase si capisce chiaramente se i soldi sono USCITI (speso, pagato, comprato, preso, dato, offerto...) o ENTRATI (guadagnato, incassato, ricevuto, mi hanno dato/pagato, venduto...). Se la frase è solo un importo con un posto o una cosa (es. "50 euro macelleria", "cibo 20", "Savino 300") metti certo: false e scegli il tipo più probabile.

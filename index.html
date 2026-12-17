@@ -134,6 +134,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .msg button,.out-b{color:#fff;text-decoration:underline}
 .send,.limf button{background:#fff;color:#000}
 
+/* risposte alle domande */
+.qa .ok{min-height:50px;border-radius:14px;border:0;font:600 17px Outfit,sans-serif;cursor:pointer}
+.qa .qh{margin:0;color:#8a8a8a;font-size:15px}
+.qtot{font:700 clamp(40px,12vw,56px)/1.05 Outfit,sans-serif;color:#2ED47A}
+.qtot.neg{color:#FF5C8A}.qtot.neu{color:#fff}
+.qsub{margin:0;color:#bdbdbd;font-size:15px}
+.qlist{max-height:40vh;overflow:auto;border-top:1px solid #1c1c1c}
+.qi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid #1c1c1c;font-size:15px}
+.qi small{color:#8a8a8a;font-size:12px}.qi b{grid-row:span 2;align-self:center;font-variant-numeric:tabular-nums}
 /* scorri a sinistra per Modifica/Elimina */
 .sw{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-bottom:1px solid #1c1c1c;overscroll-behavior-x:contain}
 .sw::-webkit-scrollbar{display:none}
@@ -226,6 +235,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="note" id="store"></p>
 </div></section>
 
+<div class="sheet" id="qa" hidden>
+  <div class="panel qa"><p class="qh" id="qah"></p><div class="qtot" id="qat"></div><p class="qsub" id="qas"></p>
+    <div class="qlist" id="qal"></div>
+    <button type="button" class="ok" id="qax">Ok</button></div>
+</div>
 <div class="sheet" id="ask" hidden>
   <div class="panel ask"><h2>Spesa o entrata?</h2><p id="askt"></p>
     <div class="two"><button type="button" class="big" id="aks">− Spesa</button><button type="button" class="big" id="ake">+ Entrata</button></div>
@@ -247,7 +261,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=16"></script>
+<script src="config.js?v=17"></script>
 </body>
 </html>
 <script>
@@ -400,8 +414,44 @@ function askTipo(it){return new Promise(res=>{
   $('askt').textContent=eur(it.importo)+' · '+it.desc;$('ask').hidden=false;
   const done=v=>{$('ask').hidden=true;$('aks').onclick=$('ake').onclick=$('akx').onclick=null;res(v)};
   $('aks').onclick=()=>done('spesa');$('ake').onclick=()=>done('entrata');$('akx').onclick=()=>done(null);})}
+
+/* domande: "quanto ho guadagnato da Loconte?", "quanto ho speso di benzina questo mese?" */
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const STOP=new Set(('quanto quanta quanti quante ho abbiamo hai ha guadagnato guadagnati guadagnata incassato incassati preso presi ricevuto ricevuti '+
+ 'speso spesi spesa spese pagato pagati comprato fatto fatti dato in totale tot somma soldi euro da dal dalla dallo dai dagli dalle di del della dello dei degli delle '+
+ 'per con a al alla allo ai agli alle su sul sulla il lo la i gli le un uno una e ed che mi me tutto tutti totali finora fino ora adesso quest questo questa '+
+ 'mese anno oggi ieri settimana sempre lavoro lavori bro fra dimmi fammi sapere vedere calcola calcolami fai fare mi mostra elenco lista ce c tra quel quello quella').split(' '));
+function isQuery(t){return /\?\s*$/.test(t)||/^\s*(bro[, ]+)?(quanto|quanta|quanti|quante|totale|somma|dimmi quanto|fammi (il )?(totale|vedere)|calcola)/i.test(t)}
+function answer(text){
+  const low=norm(text);
+  const tipo=/guadagn|incass|entrat|ricevut|pagato da|mi ha(nno)? (dato|pagato)|lavor/.test(low)?'entrata':/spes|pagat|comprat|uscit/.test(low)?'spesa':null;
+  const now=new Date();let from=null,lab='in totale';
+  if(/questo mese|sto mese|del mese|nel mese/.test(low)){from=dkey(new Date(now.getFullYear(),now.getMonth(),1));lab='questo mese'}
+  else if(/quest'?\s?anno|st'?anno|dell'?anno|nell'?anno/.test(low)){from=now.getFullYear()+'-01-01';lab='quest’anno'}
+  else if(/settimana/.test(low)){from=dkey(new Date(Date.now()-6*864e5));lab='negli ultimi 7 giorni'}
+  else if(/\boggi\b/.test(low)){from=dkey(now);lab='oggi'}
+  const words=low.replace(/[^a-z0-9' ]/g,' ').split(/\s+/).map(w=>w.replace(/^[a-z]'/,'')).filter(w=>w.length>=3&&!STOP.has(w));
+  const hay=r=>norm(r.desc+' '+r.cat);
+  let pool=rows.filter(r=>(!tipo||r.tipo===tipo)&&(!from||r.data>=from));
+  let hits=words.length?pool.filter(r=>words.every(w=>hay(r).includes(w))):pool;
+  if(words.length&&!hits.length)hits=pool.filter(r=>words.some(w=>hay(r).includes(w)));
+  hits.sort((a,b)=>b.data.localeCompare(a.data));
+  const tin=sum(hits,'entrata'),tout=sum(hits,'spesa');
+  const chi=words.length?words.map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' '):'';
+  $('qah').textContent=(tipo==='entrata'?'Guadagnato':tipo==='spesa'?'Speso':'Totale')+(chi?' · '+chi:'')+' · '+lab;
+  const tot=tipo==='spesa'?tout:tipo==='entrata'?tin:tin-tout;
+  $('qat').textContent=(tipo?'':tot>0?'+':'')+eur(tot);
+  $('qat').className='qtot '+(tipo==='spesa'?'neg':tipo==='entrata'?'':tot<0?'neg':'neu');
+  $('qas').textContent=hits.length?(hits.length+(hits.length===1?' movimento':' movimenti')+(!tipo&&tin&&tout?' · entrate '+eur(tin)+' · uscite '+eur(tout):'')):(chi?'Non trovo movimenti con “'+chi+'”.':'Nessun movimento.');
+  $('qal').innerHTML=hits.slice(0,100).map(r=>{const d=new Date(r.data+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'2-digit'});
+    return `<div class="qi"><span>${esc(r.desc)}</span><b style="color:${r.tipo==='spesa'?'#FF5C8A':'#2ED47A'}">${r.tipo==='spesa'?'−':'+'}${esc(eur(r.importo))}</b><small>${esc(d)} · ${esc(r.cat)}</small></div>`}).join('');
+  $('qa').hidden=false;$('t').value='';syncBtn();$('msg').innerHTML='';
+}
+$('qax').onclick=()=>{$('qa').hidden=true};
+$('qa').addEventListener('click',e=>{if(e.target.id==='qa')$('qa').hidden=true});
 async function handle(text){
   text=text.trim();if(!text)return;
+  if(isQuery(text)){answer(text);return}
   $('mic').disabled=true;flash('Sto capendo…');
   let items=await aiParse(text);
   $('mic').disabled=false;
@@ -552,7 +602,7 @@ sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')sho
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='16';
+const VERSION='17';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
