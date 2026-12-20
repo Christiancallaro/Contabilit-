@@ -197,6 +197,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <input id="lpw" type="password" autocomplete="current-password" placeholder="Password (almeno 6 caratteri)" minlength="6" required>
     <button class="go" id="lgo">Entra</button>
     <button type="button" class="alt" id="lsw">Prima volta? Crea l’account</button>
+    <button type="button" class="alt" id="lfg">Password dimenticata?</button>
   </form>
 </div></section>
 <div id="app" hidden>
@@ -237,6 +238,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="note" id="store"></p>
 </div></section>
 
+<div class="sheet" id="npw" hidden>
+  <form class="panel qa" id="npwf"><h2>Nuova password</h2>
+    <p class="qsub">Scegli una password nuova (almeno 6 caratteri).</p>
+    <input id="npwi" type="password" autocomplete="new-password" minlength="6" required style="font:16px Inter,sans-serif;padding:12px;border-radius:12px;border:1px solid #333;background:#111;color:#fff">
+    <button class="ok">Salva password</button><p class="qsub" id="npwm"></p></form>
+</div>
 <div class="sheet" id="siri" hidden>
   <div class="panel qa"><h2>Collega Siri</h2>
     <p class="qsub">Questo è il tuo link personale: chi lo ha può leggere i tuoi totali, quindi non condividerlo.</p>
@@ -271,7 +278,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=19"></script>
+<script src="config.js?v=20"></script>
 </body>
 </html>
 <script>
@@ -628,11 +635,23 @@ async function show(sess){
   if(sess){$('store').innerHTML='Dati salvati sul tuo database. <button class="out-b" id="siriopen">Collega Siri</button> · <button class="out-b" id="logout">Esci</button>';$('logout').onclick=()=>sb.auth.signOut();$('siriopen').onclick=openSiri;load();checkStt()}
 }
 sb.auth.getSession().then(({data})=>show(data.session));
-sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')show(sess)});
+sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='PASSWORD_RECOVERY'){show(sess);$('npw').hidden=false;return}if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')show(sess)});
+/* password dimenticata */
+$('lfg').onclick=async()=>{
+  const email=$('lem').value.trim();
+  if(!email){$('lmsg').className='err';$('lmsg').textContent='Scrivi prima la tua email qui sopra, poi tocca “Password dimenticata?”.';$('lem').focus();return}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $('lmsg').className=error?'err':'';$('lmsg').textContent=error?(/rate|seconds/i.test(error.message)?'Aspetta un minuto e riprova.':error.message):'Ti ho mandato un’email: apri il link dal telefono e scegli la password nuova (guarda anche nello spam).';
+};
+$('npwf').addEventListener('submit',async e=>{e.preventDefault();
+  const {error}=await sb.auth.updateUser({password:$('npwi').value});
+  if(error){$('npwm').textContent=error.message;return}
+  $('npw').hidden=true;flash('Password cambiata, sei dentro.');});
+
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='19';
+const VERSION='20';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
