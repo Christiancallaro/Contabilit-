@@ -8,3 +8,5 @@ drop policy if exists "solo la mia chiave" on public.siri_tokens;
 create policy "solo la mia chiave" on public.siri_tokens
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.siri_tokens to authenticated;
+grant select on public.siri_tokens to service_role;
+grant select on public.movimenti to service_role;
