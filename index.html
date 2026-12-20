@@ -134,6 +134,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .msg button,.out-b{color:#fff;text-decoration:underline}
 .send,.limf button{background:#fff;color:#000}
 
+/* siri */
+#siril{font:13px ui-monospace,monospace;padding:12px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;width:100%}
 /* risposte alle domande */
 .qa .ok{min-height:50px;border-radius:14px;border:0;font:600 17px Outfit,sans-serif;cursor:pointer}
 .qa .qh{margin:0;color:#8a8a8a;font-size:15px}
@@ -235,6 +237,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <p class="note" id="store"></p>
 </div></section>
 
+<div class="sheet" id="siri" hidden>
+  <div class="panel qa"><h2>Collega Siri</h2>
+    <p class="qsub">Questo è il tuo link personale: chi lo ha può leggere i tuoi totali, quindi non condividerlo.</p>
+    <input id="siril" readonly>
+    <div class="two"><button type="button" class="ok" id="siric">Copia link</button><button type="button" class="big" id="sirin">Nuova chiave</button></div>
+    <p class="qsub" id="sirim"></p>
+    <button type="button" class="big" id="sirix">Chiudi</button></div>
+</div>
 <div class="sheet" id="qa" hidden>
   <div class="panel qa"><p class="qh" id="qah"></p><div class="qtot" id="qat"></div><p class="qsub" id="qas"></p>
     <div class="qlist" id="qal"></div>
@@ -261,7 +271,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </body>
 </html>
-<script src="config.js?v=18"></script>
+<script src="config.js?v=19"></script>
 </body>
 </html>
 <script>
@@ -415,6 +425,23 @@ function askTipo(it){return new Promise(res=>{
   const done=v=>{$('ask').hidden=true;$('aks').onclick=$('ake').onclick=$('akx').onclick=null;res(v)};
   $('aks').onclick=()=>done('spesa');$('ake').onclick=()=>done('entrata');$('akx').onclick=()=>done(null);})}
 
+
+/* Siri: link personale per i Comandi Rapidi */
+const SIRI_URL=window.CONFIG.SUPABASE_URL+'/functions/v1/chiedi';
+const newTok=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+async function siriToken(fresh){
+  if(!fresh){const {data}=await sb.from('siri_tokens').select('token').maybeSingle();if(data&&data.token)return data.token}
+  await sb.from('siri_tokens').delete().not('token','is',null);
+  const token=newTok();const {error}=await sb.from('siri_tokens').insert({token});if(error)throw error;return token;
+}
+async function openSiri(fresh){
+  $('siri').hidden=false;$('siril').value='Preparo il link…';$('sirim').textContent='';
+  try{const t=await siriToken(fresh===true);$('siril').value=SIRI_URL+'?k='+t}
+  catch(e){$('siril').value='';$('sirim').textContent='Non riesco a creare la chiave: '+(e.message||e.code)}
+}
+$('siric').onclick=async()=>{try{await navigator.clipboard.writeText($('siril').value);$('sirim').textContent='Copiato! Ora incollalo nel comando rapido.'}catch(e){$('siril').select();$('sirim').textContent='Tieni premuto sul link e copia.'}};
+$('sirin').onclick=()=>openSiri(true);
+$('sirix').onclick=()=>{$('siri').hidden=true};
 /* domande: "quanto ho guadagnato da Loconte?", "quanto ho speso di benzina questo mese?" */
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const STOP=new Set(('quanto quanta quanti quante ho abbiamo hai ha guadagnato guadagnati guadagnata incassato incassati preso presi ricevuto ricevuti '+
@@ -598,14 +625,14 @@ async function show(sess){
       await sb.auth.signOut().catch(()=>{});try{localStorage.clear()}catch(e){}
       $('lmsg').className='err';$('lmsg').textContent='Devi rientrare: crea l’account o entra di nuovo.';sess=null}}
   $('login').hidden=!!sess;$('app').hidden=!sess;
-  if(sess){$('store').innerHTML='Dati salvati sul tuo database. <button class="out-b" id="logout">Esci</button>';$('logout').onclick=()=>sb.auth.signOut();load();checkStt()}
+  if(sess){$('store').innerHTML='Dati salvati sul tuo database. <button class="out-b" id="siriopen">Collega Siri</button> · <button class="out-b" id="logout">Esci</button>';$('logout').onclick=()=>sb.auth.signOut();$('siriopen').onclick=openSiri;load();checkStt()}
 }
 sb.auth.getSession().then(({data})=>show(data.session));
 sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')show(sess)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('app').hidden)load()});
 
 /* aggiornamento automatico: se c'è una versione nuova, ricarica da solo */
-const VERSION='18';
+const VERSION='19';
 async function checkUpdate(){
   try{
     const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
